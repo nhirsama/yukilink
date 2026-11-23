@@ -424,5 +424,34 @@ describe('YukiLink Worker & R2 Single Source of Truth', () => {
           f.url === 'https://img.yukilink.com/docs/archive/cover-image.jpg'
       )
     );
+
+    // 8. List all folders via /api/folders and batch move items via /api/move
+    const allFoldersRes = await worker.fetch(
+      new Request('https://worker.local/api/folders'),
+      env
+    );
+    const allFoldersJson = (await allFoldersRes.json()) as { folders: string[] };
+    assert.ok(allFoldersJson.folders.includes(''));
+    assert.ok(allFoldersJson.folders.includes('docs/'));
+    assert.ok(allFoldersJson.folders.includes('docs/archive/'));
+
+    const moveRes = await worker.fetch(
+      new Request('https://worker.local/api/move', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: [
+            { type: 'file', path: 'docs/archive/cover-image.jpg' },
+            { type: 'file', path: `docs/archive/${pdfJson.file.name}` },
+          ],
+          targetFolder: 'gallery',
+        }),
+      }),
+      env
+    );
+    assert.equal(moveRes.status, 200);
+    assert.equal(await bucket.head('docs/archive/cover-image.jpg'), null);
+    assert.notEqual(await bucket.head('gallery/cover-image.jpg'), null);
+    assert.notEqual(await bucket.head(`gallery/${pdfJson.file.name}`), null);
   });
 });

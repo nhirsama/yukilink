@@ -2,7 +2,9 @@ import {
   createFolder,
   deleteEntry,
   getBaseUrl,
+  listAllFolders,
   listDirectory,
+  moveEntries,
   normalizeObjectKey,
   renameEntry,
   uploadFileToR2,
@@ -37,6 +39,11 @@ export default {
         const cursor = url.searchParams.get('cursor') || undefined;
         const listing = await listDirectory(env.BUCKET, env, prefix, cursor);
         return jsonResponse(listing);
+      }
+
+      if (method === 'GET' && pathname === '/api/folders') {
+        const folders = await listAllFolders(env.BUCKET);
+        return jsonResponse({ folders });
       }
 
       if (method === 'POST' && pathname === '/api/folder') {
@@ -115,11 +122,37 @@ export default {
         return jsonResponse({ ok: true, ...result });
       }
 
+      if (method === 'POST' && pathname === '/api/move') {
+        const body = (await request.json()) as {
+          items?: Array<{ type: 'file' | 'folder'; path: string }>;
+          targetFolder?: string;
+        };
+        if (!Array.isArray(body.items) || body.items.length === 0) {
+          return jsonResponse({ error: '请选择要移动的项目' }, 400);
+        }
+        const result = await moveEntries(env.BUCKET, env, {
+          items: body.items,
+          targetFolder: typeof body.targetFolder === 'string' ? body.targetFolder : '',
+        });
+        return jsonResponse({ ok: true, ...result });
+      }
+
       if ((method === 'POST' || method === 'DELETE') && pathname === '/api/delete') {
         const body = (await request.json()) as {
           type?: 'file' | 'folder';
           path?: string;
+          items?: Array<{ type: 'file' | 'folder'; path: string }>;
         };
+        if (Array.isArray(body.items) && body.items.length > 0) {
+          let deletedCount = 0;
+          for (const item of body.items) {
+            if (item.type === 'file' || item.type === 'folder') {
+              const res = await deleteEntry(env.BUCKET, { type: item.type, path: item.path });
+              deletedCount += res.deletedCount;
+            }
+          }
+          return jsonResponse({ ok: true, deletedCount });
+        }
         if (body.type !== 'file' && body.type !== 'folder') {
           return jsonResponse({ error: 'type 必须为 "file" 或 "folder"' }, 400);
         }

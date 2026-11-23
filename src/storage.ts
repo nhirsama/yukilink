@@ -394,6 +394,74 @@ export async function deleteEntry(
   return { deletedCount: keys.length };
 }
 
+/**
+ * Lists all folder prefixes across the R2 bucket (including root `""`),
+ * used by the folder picker when moving files or folders.
+ */
+export async function listAllFolders(bucket: R2Bucket): Promise<string[]> {
+  const folderSet = new Set<string>(['']);
+  const allObjects = await listAllObjectsByPrefix(bucket, '');
+  for (const obj of allObjects) {
+    const parts = obj.key.split('/');
+    if (parts.length > 1) {
+      let accum = '';
+      for (let i = 0; i < parts.length - 1; i++) {
+        const seg = parts[i].trim();
+        if (!seg) continue;
+        accum += `${seg}/`;
+        folderSet.add(accum);
+      }
+    }
+  }
+  return Array.from(folderSet).sort((a, b) => a.localeCompare(b, 'zh-CN'));
+}
+
+/**
+ * Moves one or more files/folders into `targetFolder` (e.g. `""` for root or `"album/2026/"`).
+ */
+export async function moveEntries(
+  bucket: R2Bucket,
+  env: Env,
+  params: {
+    items: Array<{ type: 'file' | 'folder'; path: string }>;
+    targetFolder: string;
+  }
+): Promise<{ movedCount: number }> {
+  const targetPrefix = normalizeFolderPrefix(params.targetFolder);
+  let totalMoved = 0;
+
+  for (const item of params.items) {
+    if (item.type === 'file') {
+      const oldKey = normalizeObjectKey(item.path);
+      const segments = oldKey.split('/');
+      const fileName = segments[segments.length - 1];
+      const newKey = `${targetPrefix}${fileName}`;
+      if (oldKey === newKey) continue;
+      const res = await renameEntry(bucket, env, {
+        type: 'file',
+        oldPath: oldKey,
+        newPath: newKey,
+      });
+      totalMoved += res.movedCount;
+    } else if (item.type === 'folder') {
+      const oldPrefix = normalizeFolderPrefix(item.path);
+      if (!oldPrefix) continue;
+      const segments = oldPrefix.replace(/\/+$/, '').split('/');
+      const folderName = segments[segments.length - 1];
+      const newPrefix = `${targetPrefix}${folderName}/`;
+      if (oldPrefix === newPrefix) continue;
+      const res = await renameEntry(bucket, env, {
+        type: 'folder',
+        oldPath: oldPrefix,
+        newPath: newPrefix,
+      });
+      totalMoved += res.movedCount;
+    }
+  }
+
+  return { movedCount: totalMoved };
+}
+
 async function listAllObjectsByPrefix(bucket: R2Bucket, prefix: string) {
   const results = [];
   let cursor: string | undefined;

@@ -122,7 +122,7 @@ export function renderAdminHtml(baseUrl: string): string {
       z-index: 1;
       max-width: 1560px;
       margin: 0 auto;
-      padding: 28px 40px 64px;
+      padding: 28px 40px 96px;
       min-height: 100dvh;
     }
 
@@ -200,7 +200,7 @@ export function renderAdminHtml(baseUrl: string): string {
     .search-pill input::placeholder { color: #98a7bc; }
 
     /* Buttons */
-    .primary-button, .secondary-button, .small-button, .danger-button {
+    .primary-button, .secondary-button, .small-button, .danger-button, .danger-outline {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -253,11 +253,23 @@ export function renderAdminHtml(baseUrl: string): string {
       background: linear-gradient(180deg, #fbe6ee 0%, #f2d2e0 100%);
       color: #852b4f;
     }
+    .danger-outline {
+      border: 1px solid #edd5df;
+      background: #fff;
+      color: #ad4970;
+      padding: 7px 15px;
+      font-size: 13px;
+    }
+    .danger-outline:not(:disabled):hover {
+      border-color: #dfa9bf;
+      background: #fff4f8;
+      color: #94365b;
+    }
     .icon-button {
       display: inline-grid;
       place-items: center;
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       border: 0;
       background: transparent;
       color: #7a8da8;
@@ -271,6 +283,31 @@ export function renderAdminHtml(baseUrl: string): string {
     .icon-button.danger:hover {
       background: #fff4f8;
       color: #ad4970;
+    }
+
+    /* Checkbox */
+    .check-btn {
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1.5px solid #c5d2e3;
+      background: rgba(255, 255, 255, 0.92);
+      color: transparent;
+      padding: 0;
+      flex-shrink: 0;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    .check-btn:hover {
+      border-color: #6d92c7;
+      background: #fff;
+    }
+    .check-btn.checked {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
     }
 
     /* Notice */
@@ -301,7 +338,7 @@ export function renderAdminHtml(baseUrl: string): string {
     /* Folders Row */
     .folders-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
       gap: 14px;
       margin-bottom: 24px;
     }
@@ -310,7 +347,7 @@ export function renderAdminHtml(baseUrl: string): string {
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 13px 14px 13px 16px;
+      padding: 12px 12px 12px 14px;
       background: #fff;
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -322,20 +359,34 @@ export function renderAdminHtml(baseUrl: string): string {
       background: #fcfdff;
       box-shadow: 0 6px 22px #46628914;
     }
+    .folder-tile.selected {
+      border-color: #799ed0;
+      background: #f5f9ff;
+      box-shadow: 0 0 0 3px #e3eefc;
+    }
     .folder-label {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
       min-width: 0;
       flex: 1;
       color: var(--text);
       font-size: 15px;
     }
-    .folder-label svg { color: #6d92c7; }
+    .folder-label svg.folder-svg { color: #6d92c7; }
     .folder-label span {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .folder-check {
+      opacity: 0;
+      transition: opacity 150ms;
+    }
+    .folder-tile:hover .folder-check,
+    .folder-tile.selected .folder-check,
+    body.selection-active .folder-check {
+      opacity: 1;
     }
     .folder-ops {
       display: flex;
@@ -369,6 +420,10 @@ export function renderAdminHtml(baseUrl: string): string {
     .album-item:hover {
       border-color: #b7cce7;
       box-shadow: 0 12px 32px #4662891a;
+    }
+    .album-item.selected {
+      border-color: #6d92c7;
+      box-shadow: 0 0 0 3px #d8e7fb, 0 12px 32px #4662891a;
     }
     .album-item img {
       width: 100%;
@@ -415,6 +470,21 @@ export function renderAdminHtml(baseUrl: string): string {
       white-space: nowrap;
     }
 
+    /* Always-accessible Checkbox on Album Item */
+    .album-check-wrap {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 4;
+      opacity: 0;
+      transition: opacity 160ms ease;
+    }
+    .album-item:hover .album-check-wrap,
+    .album-item.selected .album-check-wrap,
+    body.selection-active .album-check-wrap {
+      opacity: 1;
+    }
+
     /* Hover Overlay on Album Item */
     .album-overlay {
       position: absolute;
@@ -445,6 +515,9 @@ export function renderAdminHtml(baseUrl: string): string {
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+    }
+    .overlay-top {
+      padding-left: 34px;
     }
     .overlay-meta {
       min-width: 0;
@@ -516,6 +589,83 @@ export function renderAdminHtml(baseUrl: string): string {
       display: flex;
       align-items: center;
       gap: 7px;
+    }
+
+    /* Floating Batch Selection Bar */
+    .batch-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 18;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid #cedcf0;
+      box-shadow: 0 14px 42px rgba(41, 74, 113, 0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: calc(100vw - 24px);
+    }
+    .batch-bar.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .batch-count {
+      font-size: 14px;
+      color: var(--text);
+      padding: 0 8px;
+      white-space: nowrap;
+    }
+    .batch-divider {
+      width: 1px;
+      height: 20px;
+      background: #e3e9f2;
+    }
+
+    /* Folder Picker List in Move Dialog */
+    .folder-picker-list {
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid #dfe7f2;
+      border-radius: 12px;
+      background: #fafcfe;
+      padding: 6px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .folder-picker-option {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      text-align: left;
+      width: 100%;
+    }
+    .folder-picker-option:hover {
+      background: #eef3fb;
+    }
+    .folder-picker-option.active {
+      background: #e4eefc;
+      color: var(--blue);
+    }
+    .folder-picker-option svg {
+      color: #6d92c7;
     }
 
     /* Empty state */
@@ -614,7 +764,7 @@ export function renderAdminHtml(baseUrl: string): string {
       top: 50%;
       transform: translate(-50%, -50%);
       width: calc(100% - 36px);
-      max-width: 440px;
+      max-width: 460px;
       z-index: 21;
       background: #fff;
       border: 1px solid #dfe6f0;
@@ -666,7 +816,7 @@ export function renderAdminHtml(baseUrl: string): string {
     }
 
     @media (max-width: 760px) {
-      .shell { padding: 20px 16px 44px; }
+      .shell { padding: 20px 16px 88px; }
       .album-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
       .search-pill { width: 100%; }
     }
@@ -714,6 +864,22 @@ export function renderAdminHtml(baseUrl: string): string {
     <div id="albumContainer"></div>
   </div>
 
+  <!-- Floating Batch Selection Bar -->
+  <div id="batchBar" class="batch-bar" role="region" aria-label="批量操作">
+    <span id="batchCount" class="batch-count">已选 0 项</span>
+    <button id="batchSelectAllBtn" class="small-button" type="button">全选</button>
+    <span class="batch-divider"></span>
+    <button id="batchMoveBtn" class="small-button" type="button">移动</button>
+    <button id="batchCopyUrlBtn" class="small-button" type="button">复制链接</button>
+    <button id="batchCopyMdBtn" class="small-button" type="button">Markdown</button>
+    <button id="batchDeleteBtn" class="danger-outline" type="button">删除</button>
+    <button id="batchClearBtn" class="icon-button" type="button" title="取消选择" aria-label="取消选择">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
+    </button>
+  </div>
+
   <!-- Lightbox Modal for Photos -->
   <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
     <div class="lightbox-top">
@@ -749,6 +915,24 @@ export function renderAdminHtml(baseUrl: string): string {
     </form>
   </div>
 
+  <!-- Move Dialog -->
+  <div id="moveDialog" class="dialog-content" role="dialog" aria-modal="true">
+    <h2 id="moveDialogTitle">移动到</h2>
+    <button id="moveDialogClose" class="icon-button dialog-close" type="button" aria-label="关闭">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
+    </button>
+    <form id="moveDialogForm">
+      <div id="folderPickerList" class="folder-picker-list"></div>
+      <input id="moveTargetField" class="field-input" type="text" placeholder="目标文件夹路径（留空为根目录）" />
+      <div class="form-actions">
+        <button id="moveDialogCancel" class="small-button" type="button">取消</button>
+        <button id="moveDialogSubmit" class="primary-button" type="submit">移动</button>
+      </div>
+    </form>
+  </div>
+
   <!-- Confirm Delete Dialog -->
   <div id="confirmDialog" class="dialog-content" role="dialog" aria-modal="true">
     <h2 id="confirmDialogTitle"></h2>
@@ -771,15 +955,18 @@ export function renderAdminHtml(baseUrl: string): string {
       folders: [],
       files: [],
       query: '',
+      // Map of selectionId ("file:<key>" or "folder:<prefix>") -> { type, path, name, isImage }
+      selected: new Map(),
     };
 
     const icons = {
-      folder: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+      folder: '<svg class="folder-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
       file: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+      move: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><polyline points="12 11 16 15 12 19"/><line x1="8" y1="15" x2="16" y2="15"/></svg>',
       edit: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
       trash: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
       copy: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-      check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+      check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
       empty: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5a2 2 0 0 0-2.8 0L6 18"/></svg>',
     };
 
@@ -792,6 +979,14 @@ export function renderAdminHtml(baseUrl: string): string {
       searchInput: document.getElementById('searchInput'),
       foldersGrid: document.getElementById('foldersGrid'),
       albumContainer: document.getElementById('albumContainer'),
+      batchBar: document.getElementById('batchBar'),
+      batchCount: document.getElementById('batchCount'),
+      batchSelectAllBtn: document.getElementById('batchSelectAllBtn'),
+      batchMoveBtn: document.getElementById('batchMoveBtn'),
+      batchCopyUrlBtn: document.getElementById('batchCopyUrlBtn'),
+      batchCopyMdBtn: document.getElementById('batchCopyMdBtn'),
+      batchDeleteBtn: document.getElementById('batchDeleteBtn'),
+      batchClearBtn: document.getElementById('batchClearBtn'),
       lightbox: document.getElementById('lightbox'),
       lightboxImg: document.getElementById('lightboxImg'),
       lightboxTitle: document.getElementById('lightboxTitle'),
@@ -805,6 +1000,13 @@ export function renderAdminHtml(baseUrl: string): string {
       inputDialogForm: document.getElementById('inputDialogForm'),
       inputDialogField: document.getElementById('inputDialogField'),
       inputDialogCancel: document.getElementById('inputDialogCancel'),
+      moveDialog: document.getElementById('moveDialog'),
+      moveDialogTitle: document.getElementById('moveDialogTitle'),
+      moveDialogClose: document.getElementById('moveDialogClose'),
+      moveDialogForm: document.getElementById('moveDialogForm'),
+      folderPickerList: document.getElementById('folderPickerList'),
+      moveTargetField: document.getElementById('moveTargetField'),
+      moveDialogCancel: document.getElementById('moveDialogCancel'),
       confirmDialog: document.getElementById('confirmDialog'),
       confirmDialogTitle: document.getElementById('confirmDialogTitle'),
       confirmDialogDesc: document.getElementById('confirmDialogDesc'),
@@ -860,8 +1062,96 @@ export function renderAdminHtml(baseUrl: string): string {
           btn.classList.remove('copied');
           btn.innerHTML = icons.copy + '<span>' + defaultLabel + '</span>';
         }, 1500);
+      } else {
+        showNotice('已复制到剪贴板', 'success');
       }
     }
+
+    function getFilteredItems() {
+      const q = state.query.toLowerCase();
+      return {
+        folders: state.folders.filter(f => !q || f.name.toLowerCase().includes(q)),
+        files: state.files.filter(f => !q || f.name.toLowerCase().includes(q)),
+      };
+    }
+
+    function toggleSelect(entry) {
+      const id = entry.type + ':' + entry.path;
+      if (state.selected.has(id)) {
+        state.selected.delete(id);
+      } else {
+        state.selected.set(id, entry);
+      }
+      updateSelectionUI();
+    }
+
+    function updateSelectionUI() {
+      const count = state.selected.size;
+      document.body.classList.toggle('selection-active', count > 0);
+      el.batchBar.classList.toggle('open', count > 0);
+      el.batchCount.textContent = '已选 ' + count + ' 项';
+
+      const { folders, files } = getFilteredItems();
+      const totalVisible = folders.length + files.length;
+      el.batchSelectAllBtn.textContent = count > 0 && count >= totalVisible ? '取消全选' : '全选';
+
+      // Sync check states across rendered DOM nodes
+      document.querySelectorAll('[data-select-id]').forEach(node => {
+        const id = node.getAttribute('data-select-id');
+        const isChecked = state.selected.has(id);
+        node.classList.toggle('selected', isChecked);
+        const btn = node.querySelector('.check-btn');
+        if (btn) btn.classList.toggle('checked', isChecked);
+      });
+    }
+
+    el.batchSelectAllBtn.onclick = () => {
+      const { folders, files } = getFilteredItems();
+      const totalVisible = folders.length + files.length;
+      if (state.selected.size >= totalVisible && totalVisible > 0) {
+        state.selected.clear();
+      } else {
+        folders.forEach(f => state.selected.set('folder:' + f.prefix, { type: 'folder', path: f.prefix, name: f.name }));
+        files.forEach(f => state.selected.set('file:' + f.key, { type: 'file', path: f.key, name: f.name, isImage: f.isImage }));
+      }
+      updateSelectionUI();
+    };
+
+    el.batchClearBtn.onclick = () => {
+      state.selected.clear();
+      updateSelectionUI();
+    };
+
+    el.batchCopyUrlBtn.onclick = () => {
+      const urls = [];
+      state.selected.forEach(item => {
+        if (item.type === 'file') urls.push(buildUrl(item.path));
+      });
+      if (urls.length === 0) return showNotice('未选中任何文件', 'error');
+      copyToClipboard(urls.join('\\n'));
+    };
+
+    el.batchCopyMdBtn.onclick = () => {
+      const mds = [];
+      state.selected.forEach(item => {
+        if (item.type === 'file') {
+          const url = buildUrl(item.path);
+          mds.push(item.isImage ? '![' + item.name + '](' + url + ')' : '[' + item.name + '](' + url + ')');
+        }
+      });
+      if (mds.length === 0) return showNotice('未选中任何文件', 'error');
+      copyToClipboard(mds.join('\\n'));
+    };
+
+    el.batchMoveBtn.onclick = () => {
+      const items = Array.from(state.selected.values());
+      if (items.length > 0) openMoveDialog(items);
+    };
+
+    el.batchDeleteBtn.onclick = () => {
+      const items = Array.from(state.selected.values());
+      if (items.length > 0) promptBatchDelete(items);
+    };
 
     async function loadDirectory(prefix = state.prefix) {
       try {
@@ -873,8 +1163,10 @@ export function renderAdminHtml(baseUrl: string): string {
         state.baseUrl = data.baseUrl || state.baseUrl;
         state.folders = data.folders || [];
         state.files = data.files || [];
+        state.selected.clear();
         window.history.replaceState(null, '', state.prefix ? '#' + encodeURIComponent(state.prefix) : '#');
         render();
+        updateSelectionUI();
       } catch (err) {
         showNotice(err.message || '读取目录失败', 'error');
       }
@@ -935,30 +1227,68 @@ export function renderAdminHtml(baseUrl: string): string {
     };
     el.lightboxClose.onclick = closeLightbox;
 
+    function createCheckButton(entry) {
+      const id = entry.type + ':' + entry.path;
+      const btn = document.createElement('button');
+      btn.className = 'check-btn' + (state.selected.has(id) ? ' checked' : '');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', '选择 ' + entry.name);
+      btn.innerHTML = icons.check;
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        toggleSelect(entry);
+      };
+      return btn;
+    }
+
     function render() {
       renderBreadcrumbs();
-      const q = state.query.toLowerCase();
-      const folders = state.folders.filter(f => !q || f.name.toLowerCase().includes(q));
-      const files = state.files.filter(f => !q || f.name.toLowerCase().includes(q));
+      const { folders, files } = getFilteredItems();
 
       // Folders
       if (folders.length > 0) {
         el.foldersGrid.style.display = 'grid';
         el.foldersGrid.innerHTML = '';
         folders.forEach(folder => {
+          const entry = { type: 'folder', path: folder.prefix, name: folder.name };
+          const selectId = 'folder:' + folder.prefix;
+
           const item = document.createElement('div');
-          item.className = 'folder-tile';
-          item.onclick = () => loadDirectory(folder.prefix);
+          item.className = 'folder-tile' + (state.selected.has(selectId) ? ' selected' : '');
+          item.setAttribute('data-select-id', selectId);
+          item.onclick = () => {
+            if (state.selected.size > 0) {
+              toggleSelect(entry);
+            } else {
+              loadDirectory(folder.prefix);
+            }
+          };
 
           const label = document.createElement('div');
           label.className = 'folder-label';
-          label.innerHTML = icons.folder;
+
+          const checkWrap = document.createElement('span');
+          checkWrap.className = 'folder-check';
+          checkWrap.appendChild(createCheckButton(entry));
+          label.appendChild(checkWrap);
+
+          label.insertAdjacentHTML('beforeend', icons.folder);
           const span = document.createElement('span');
           span.textContent = folder.name;
           label.appendChild(span);
 
           const ops = document.createElement('div');
           ops.className = 'folder-ops';
+
+          const moveBtn = document.createElement('button');
+          moveBtn.className = 'icon-button';
+          moveBtn.type = 'button';
+          moveBtn.title = '移动';
+          moveBtn.innerHTML = icons.move;
+          moveBtn.onclick = (e) => {
+            e.stopPropagation();
+            openMoveDialog([entry]);
+          };
 
           const editBtn = document.createElement('button');
           editBtn.className = 'icon-button';
@@ -977,9 +1307,10 @@ export function renderAdminHtml(baseUrl: string): string {
           delBtn.innerHTML = icons.trash;
           delBtn.onclick = (e) => {
             e.stopPropagation();
-            promptDelete('folder', folder.prefix, folder.name);
+            promptBatchDelete([entry]);
           };
 
+          ops.appendChild(moveBtn);
           ops.appendChild(editBtn);
           ops.appendChild(delBtn);
           item.appendChild(label);
@@ -1015,9 +1346,18 @@ export function renderAdminHtml(baseUrl: string): string {
         const publicUrl = buildUrl(file.key);
         const rawUrl = '/api/raw?key=' + encodeURIComponent(file.key);
         const previewSrc = state.baseUrl ? publicUrl : rawUrl;
+        const entry = { type: 'file', path: file.key, name: file.name, isImage: file.isImage };
+        const selectId = 'file:' + file.key;
 
         const tile = document.createElement('div');
-        tile.className = 'album-item';
+        tile.className = 'album-item' + (state.selected.has(selectId) ? ' selected' : '');
+        tile.setAttribute('data-select-id', selectId);
+
+        // Top-left checkbox
+        const checkWrap = document.createElement('div');
+        checkWrap.className = 'album-check-wrap';
+        checkWrap.appendChild(createCheckButton(entry));
+        tile.appendChild(checkWrap);
 
         if (file.isImage) {
           const img = document.createElement('img');
@@ -1028,7 +1368,13 @@ export function renderAdminHtml(baseUrl: string): string {
             if (!img.src.endsWith(rawUrl)) img.src = rawUrl;
           };
           tile.appendChild(img);
-          tile.onclick = () => openLightbox(file, img.src, publicUrl);
+          tile.onclick = () => {
+            if (state.selected.size > 0) {
+              toggleSelect(entry);
+            } else {
+              openLightbox(file, img.src, publicUrl);
+            }
+          };
         } else {
           const body = document.createElement('div');
           body.className = 'file-tile-body';
@@ -1043,7 +1389,13 @@ export function renderAdminHtml(baseUrl: string): string {
           body.appendChild(badge);
           body.appendChild(fname);
           tile.appendChild(body);
-          tile.onclick = () => window.open(publicUrl, '_blank', 'noopener');
+          tile.onclick = () => {
+            if (state.selected.size > 0) {
+              toggleSelect(entry);
+            } else {
+              window.open(publicUrl, '_blank', 'noopener');
+            }
+          };
         }
 
         // Hover overlay
@@ -1068,6 +1420,16 @@ export function renderAdminHtml(baseUrl: string): string {
         const iconGroup = document.createElement('div');
         iconGroup.className = 'overlay-icons';
 
+        const moveBtn = document.createElement('button');
+        moveBtn.className = 'glass-icon-btn';
+        moveBtn.type = 'button';
+        moveBtn.title = '移动';
+        moveBtn.innerHTML = icons.move;
+        moveBtn.onclick = (e) => {
+          e.stopPropagation();
+          openMoveDialog([entry]);
+        };
+
         const editBtn = document.createElement('button');
         editBtn.className = 'glass-icon-btn';
         editBtn.type = 'button';
@@ -1085,9 +1447,10 @@ export function renderAdminHtml(baseUrl: string): string {
         delBtn.innerHTML = icons.trash;
         delBtn.onclick = (e) => {
           e.stopPropagation();
-          promptDelete('file', file.key, file.name);
+          promptBatchDelete([entry]);
         };
 
+        iconGroup.appendChild(moveBtn);
         iconGroup.appendChild(editBtn);
         iconGroup.appendChild(delBtn);
 
@@ -1138,13 +1501,16 @@ export function renderAdminHtml(baseUrl: string): string {
     // Dialog Management
     let activeInputHandler = null;
     let activeConfirmHandler = null;
+    let activeMoveItems = [];
 
     function closeDialogs() {
       el.dialogOverlay.classList.remove('open');
       el.inputDialog.classList.remove('open');
+      el.moveDialog.classList.remove('open');
       el.confirmDialog.classList.remove('open');
       activeInputHandler = null;
       activeConfirmHandler = null;
+      activeMoveItems = [];
     }
 
     function openInputDialog({ title, initialValue, selectStem = false, onSubmit }) {
@@ -1165,6 +1531,44 @@ export function renderAdminHtml(baseUrl: string): string {
       }, 20);
     }
 
+    async function openMoveDialog(items) {
+      closeDialogs();
+      activeMoveItems = items;
+      el.moveDialogTitle.textContent = items.length === 1
+        ? '移动“' + items[0].name + '”'
+        : '移动 ' + items.length + ' 个项目';
+      el.moveTargetField.value = state.prefix.replace(/\\/+$/, '');
+      el.folderPickerList.innerHTML = '';
+      el.dialogOverlay.classList.add('open');
+      el.moveDialog.classList.add('open');
+
+      try {
+        const res = await fetch('/api/folders');
+        const data = await res.json();
+        const folders = Array.isArray(data.folders) ? data.folders : [''];
+        const movingFolderPrefixes = items.filter(i => i.type === 'folder').map(i => i.path);
+
+        folders.forEach(folderPrefix => {
+          // Don't offer moving a folder into itself or its own descendant
+          if (movingFolderPrefixes.some(mp => folderPrefix.startsWith(mp))) return;
+
+          const cleanPath = folderPrefix.replace(/\\/+$/, '');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'folder-picker-option' + (cleanPath === el.moveTargetField.value ? ' active' : '');
+          btn.innerHTML = icons.folder + '<span>' + (cleanPath ? '/' + cleanPath : '/ (根目录)') + '</span>';
+          btn.onclick = () => {
+            el.moveTargetField.value = cleanPath;
+            el.folderPickerList.querySelectorAll('.folder-picker-option').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+          };
+          el.folderPickerList.appendChild(btn);
+        });
+      } catch {
+        // Fallback if folder list fetch fails
+      }
+    }
+
     function openConfirmDialog({ title, desc, onConfirm }) {
       closeDialogs();
       el.confirmDialogTitle.textContent = title;
@@ -1177,6 +1581,8 @@ export function renderAdminHtml(baseUrl: string): string {
     el.dialogOverlay.onclick = closeDialogs;
     el.inputDialogClose.onclick = closeDialogs;
     el.inputDialogCancel.onclick = closeDialogs;
+    el.moveDialogClose.onclick = closeDialogs;
+    el.moveDialogCancel.onclick = closeDialogs;
     el.confirmDialogClose.onclick = closeDialogs;
     el.confirmDialogCancel.onclick = closeDialogs;
 
@@ -1186,6 +1592,30 @@ export function renderAdminHtml(baseUrl: string): string {
         await activeInputHandler(el.inputDialogField.value.trim());
       }
     };
+
+    el.moveDialogForm.onsubmit = async (e) => {
+      e.preventDefault();
+      if (activeMoveItems.length === 0) return;
+      const targetFolder = el.moveTargetField.value.trim().replace(/^\\/+|\\/+$/g, '');
+      try {
+        const res = await fetch('/api/move', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: activeMoveItems.map(i => ({ type: i.type, path: i.path })),
+            targetFolder,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '移动失败');
+        closeDialogs();
+        await loadDirectory(state.prefix);
+        showNotice('已移动', 'success');
+      } catch (err) {
+        showNotice(err.message, 'error');
+      }
+    };
+
     el.confirmDialogSubmit.onclick = async () => {
       if (activeConfirmHandler) {
         await activeConfirmHandler();
@@ -1279,18 +1709,20 @@ export function renderAdminHtml(baseUrl: string): string {
       });
     }
 
-    function promptDelete(type, path, name) {
+    function promptBatchDelete(items) {
+      const isSingle = items.length === 1;
+      const single = items[0];
       openConfirmDialog({
-        title: type === 'folder' ? '删除文件夹？' : '删除文件？',
-        desc: type === 'folder'
-          ? '将永久删除“' + name + '”及其包含的所有文件。'
-          : '将永久删除“' + name + '”。',
+        title: isSingle ? (single.type === 'folder' ? '删除文件夹？' : '删除文件？') : '删除 ' + items.length + ' 个项目？',
+        desc: isSingle
+          ? (single.type === 'folder' ? '将永久删除“' + single.name + '”及其包含的所有文件。' : '将永久删除“' + single.name + '”。')
+          : '所选文件与文件夹将被永久删除。',
         onConfirm: async () => {
           try {
             const res = await fetch('/api/delete', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ type, path }),
+              body: JSON.stringify({ items: items.map(i => ({ type: i.type, path: i.path })) }),
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || '删除失败');
@@ -1338,6 +1770,7 @@ export function renderAdminHtml(baseUrl: string): string {
     el.searchInput.oninput = () => {
       state.query = el.searchInput.value.trim();
       render();
+      updateSelectionUI();
     };
 
     window.addEventListener('dragover', (e) => {
