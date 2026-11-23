@@ -425,15 +425,32 @@ describe('YukiLink Worker & R2 Single Source of Truth', () => {
       )
     );
 
-    // 8. List all folders via /api/folders and batch move items via /api/move
-    const allFoldersRes = await worker.fetch(
-      new Request('https://worker.local/api/folders'),
+    // 8. List subfolders hierarchically by level via /api/folders?prefix=... and batch move items via /api/move
+    const rootFoldersRes = await worker.fetch(
+      new Request('https://worker.local/api/folders?prefix='),
       env
     );
-    const allFoldersJson = (await allFoldersRes.json()) as { folders: string[] };
-    assert.ok(allFoldersJson.folders.includes(''));
-    assert.ok(allFoldersJson.folders.includes('docs/'));
-    assert.ok(allFoldersJson.folders.includes('docs/archive/'));
+    const rootFoldersJson = (await rootFoldersRes.json()) as {
+      prefix: string;
+      folders: Array<{ name: string; prefix: string }>;
+    };
+    assert.equal(rootFoldersJson.prefix, '');
+    assert.equal(rootFoldersJson.folders.length, 1);
+    assert.equal(rootFoldersJson.folders[0].name, 'docs');
+    assert.equal(rootFoldersJson.folders[0].prefix, 'docs/');
+
+    const childFoldersRes = await worker.fetch(
+      new Request('https://worker.local/api/folders?prefix=docs/'),
+      env
+    );
+    const childFoldersJson = (await childFoldersRes.json()) as {
+      prefix: string;
+      folders: Array<{ name: string; prefix: string }>;
+    };
+    assert.equal(childFoldersJson.prefix, 'docs/');
+    assert.equal(childFoldersJson.folders.length, 1);
+    assert.equal(childFoldersJson.folders[0].name, 'archive');
+    assert.equal(childFoldersJson.folders[0].prefix, 'docs/archive/');
 
     const moveRes = await worker.fetch(
       new Request('https://worker.local/api/move', {

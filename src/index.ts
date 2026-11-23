@@ -2,8 +2,8 @@ import {
   createFolder,
   deleteEntry,
   getBaseUrl,
-  listAllFolders,
   listDirectory,
+  listSubfoldersAtLevel,
   moveEntries,
   normalizeObjectKey,
   renameEntry,
@@ -41,9 +41,11 @@ export default {
         return jsonResponse(listing);
       }
 
+      // Lists only immediate subfolders at a single directory level via delimiter: '/'
       if (method === 'GET' && pathname === '/api/folders') {
-        const folders = await listAllFolders(env.BUCKET);
-        return jsonResponse({ folders });
+        const prefix = url.searchParams.get('prefix') || '';
+        const result = await listSubfoldersAtLevel(env.BUCKET, prefix);
+        return jsonResponse(result);
       }
 
       if (method === 'POST' && pathname === '/api/folder') {
@@ -145,12 +147,14 @@ export default {
         };
         if (Array.isArray(body.items) && body.items.length > 0) {
           let deletedCount = 0;
-          for (const item of body.items) {
-            if (item.type === 'file' || item.type === 'folder') {
-              const res = await deleteEntry(env.BUCKET, { type: item.type, path: item.path });
-              deletedCount += res.deletedCount;
-            }
-          }
+          await Promise.all(
+            body.items.map(async (item) => {
+              if (item.type === 'file' || item.type === 'folder') {
+                const res = await deleteEntry(env.BUCKET, { type: item.type, path: item.path });
+                deletedCount += res.deletedCount;
+              }
+            })
+          );
           return jsonResponse({ ok: true, deletedCount });
         }
         if (body.type !== 'file' && body.type !== 'folder') {

@@ -114,6 +114,34 @@ export function buildPublicUrl(baseUrl: string, key: string): string {
   return `${trimmedBase}/${encodedPath}`;
 }
 
+/**
+ * Lists only immediate child folders at a specific directory level using `delimiter: '/'`.
+ */
+export async function listSubfoldersAtLevel(
+  bucket: R2Bucket,
+  rawPrefix?: string | null
+): Promise<{ prefix: string; folders: FolderEntry[] }> {
+  const prefix = normalizeFolderPrefix(rawPrefix);
+  const listed = await bucket.list({
+    prefix,
+    delimiter: '/',
+    limit: 1000,
+  });
+
+  const folders: FolderEntry[] = (listed.delimitedPrefixes || [])
+    .map((folderPrefix) => {
+      const relative = folderPrefix.slice(prefix.length).replace(/\/+$/, '');
+      return {
+        name: relative,
+        prefix: folderPrefix,
+      };
+    })
+    .filter((f) => Boolean(f.name))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+
+  return { prefix, folders };
+}
+
 export async function listDirectory(
   bucket: R2Bucket,
   env: Env,
@@ -263,6 +291,48 @@ export async function uploadFileToR2(
   };
 }
 
+/**
+ * Streams a single R2 object from `oldKey` to `newKey` without buffering into JS ArrayBuffer memory.
+ */
+async function streamCopyObject(bucket: R2Bucket, oldKey: string, newKey: string): Promise<boolean> {
+  const sourceObj = await bucket.get(oldKey);
+  if (!sourceObj) return false;
+
+  const newExt = getLowerExtension(newKey);
+  const oldExt = getLowerExtension(oldKey);
+  const contentType =
+    newExt && newExt !== oldExt && MIME_BY_EXTENSION[newExt]
+      ? MIME_BY_EXTENSION[newExt]
+      : sourceObj.httpMetadata?.contentType || MIME_BY_EXTENSION[newExt] || 'application/octet-stream';
+
+  await bucket.put(newKey, sourceObj.body, {
+    httpMetadata: {
+      ...sourceObj.httpMetadata,
+      contentType,
+    },
+    customMetadata: sourceObj.customMetadata,
+  });
+  return true;
+}
+
+/**
+ * Executes an array of async tasks with bounded concurrency.
+ */
+async function runWithConcurrency<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<void>
+): Promise<void> {
+  let index = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (index < items.length) {
+      const current = items[index++];
+      await worker(current);
+    }
+  });
+  await Promise.all(runners);
+}
+
 export async function renameEntry(
   bucket: R2Bucket,
   env: Env,
@@ -282,33 +352,15 @@ export async function renameEntry(
       return { oldPath: oldKey, newPath: newKey, movedCount: 0, url: buildPublicUrl(baseUrl, newKey) };
     }
 
-    const [sourceObj, targetExisting] = await Promise.all([
-      bucket.get(oldKey),
-      bucket.head(newKey),
-    ]);
-
-    if (!sourceObj) {
-      throw new Error(`原文件不存在: ${oldKey}`);
-    }
+    const targetExisting = await bucket.head(newKey);
     if (targetExisting) {
       throw new Error(`目标名称已存在: ${newKey}`);
     }
 
-    const newExt = getLowerExtension(newKey);
-    const oldExt = getLowerExtension(oldKey);
-    const contentType =
-      newExt && newExt !== oldExt && MIME_BY_EXTENSION[newExt]
-        ? MIME_BY_EXTENSION[newExt]
-        : sourceObj.httpMetadata?.contentType || MIME_BY_EXTENSION[newExt] || 'application/octet-stream';
-
-    const bodyBuffer = await sourceObj.arrayBuffer();
-    await bucket.put(newKey, bodyBuffer, {
-      httpMetadata: {
-        ...sourceObj.httpMetadata,
-        contentType,
-      },
-      customMetadata: sourceObj.customMetadata,
-    });
+    const copied = await streamCopyObject(bucket, oldKey, newKey);
+    if (!copied) {
+      throw new Error(`原文件不存在: ${oldKey}`);
+    }
     await bucket.delete(oldKey);
 
     return {
@@ -329,7 +381,7 @@ export async function renameEntry(
     return { oldPath: oldPrefix, newPath: newPrefix, movedCount: 0 };
   }
   if (newPrefix.startsWith(oldPrefix)) {
-    throw new Error('不能将文件夹重命名为其自身的子目录');
+    throw new Error('不能将文件夹移动到其自身的子目录中');
   }
 
   const existingTarget = await bucket.list({ prefix: newPrefix, limit: 1 });
@@ -344,21 +396,14 @@ export async function renameEntry(
   }
 
   const keysToDelete: string[] = [];
-  let movedCount = 0;
-
-  for (const item of allObjects) {
-    const obj = await bucket.get(item.key);
-    if (!obj) continue;
+  await runWithConcurrency(allObjects, 16, async (item) => {
     const relativeKey = item.key.slice(oldPrefix.length);
     const targetKey = `${newPrefix}${relativeKey}`;
-    const buf = await obj.arrayBuffer();
-    await bucket.put(targetKey, buf, {
-      httpMetadata: obj.httpMetadata,
-      customMetadata: obj.customMetadata,
-    });
-    keysToDelete.push(item.key);
-    movedCount++;
-  }
+    const copied = await streamCopyObject(bucket, item.key, targetKey);
+    if (copied) {
+      keysToDelete.push(item.key);
+    }
+  });
 
   if (keysToDelete.length > 0) {
     await deleteKeysInBatches(bucket, keysToDelete);
@@ -367,7 +412,7 @@ export async function renameEntry(
   return {
     oldPath: oldPrefix,
     newPath: newPrefix,
-    movedCount,
+    movedCount: keysToDelete.length,
   };
 }
 
@@ -395,29 +440,7 @@ export async function deleteEntry(
 }
 
 /**
- * Lists all folder prefixes across the R2 bucket (including root `""`),
- * used by the folder picker when moving files or folders.
- */
-export async function listAllFolders(bucket: R2Bucket): Promise<string[]> {
-  const folderSet = new Set<string>(['']);
-  const allObjects = await listAllObjectsByPrefix(bucket, '');
-  for (const obj of allObjects) {
-    const parts = obj.key.split('/');
-    if (parts.length > 1) {
-      let accum = '';
-      for (let i = 0; i < parts.length - 1; i++) {
-        const seg = parts[i].trim();
-        if (!seg) continue;
-        accum += `${seg}/`;
-        folderSet.add(accum);
-      }
-    }
-  }
-  return Array.from(folderSet).sort((a, b) => a.localeCompare(b, 'zh-CN'));
-}
-
-/**
- * Moves one or more files/folders into `targetFolder` (e.g. `""` for root or `"album/2026/"`).
+ * Moves one or more files/folders into `targetFolder` concurrently using streaming copy + single batch delete.
  */
 export async function moveEntries(
   bucket: R2Bucket,
@@ -428,7 +451,8 @@ export async function moveEntries(
   }
 ): Promise<{ movedCount: number }> {
   const targetPrefix = normalizeFolderPrefix(params.targetFolder);
-  let totalMoved = 0;
+  const filePairs: Array<{ oldKey: string; newKey: string }> = [];
+  const folderTasks: Array<{ oldPrefix: string; newPrefix: string }> = [];
 
   for (const item of params.items) {
     if (item.type === 'file') {
@@ -436,27 +460,50 @@ export async function moveEntries(
       const segments = oldKey.split('/');
       const fileName = segments[segments.length - 1];
       const newKey = `${targetPrefix}${fileName}`;
-      if (oldKey === newKey) continue;
-      const res = await renameEntry(bucket, env, {
-        type: 'file',
-        oldPath: oldKey,
-        newPath: newKey,
-      });
-      totalMoved += res.movedCount;
+      if (oldKey !== newKey) {
+        filePairs.push({ oldKey, newKey });
+      }
     } else if (item.type === 'folder') {
       const oldPrefix = normalizeFolderPrefix(item.path);
       if (!oldPrefix) continue;
       const segments = oldPrefix.replace(/\/+$/, '').split('/');
       const folderName = segments[segments.length - 1];
       const newPrefix = `${targetPrefix}${folderName}/`;
-      if (oldPrefix === newPrefix) continue;
-      const res = await renameEntry(bucket, env, {
-        type: 'folder',
-        oldPath: oldPrefix,
-        newPath: newPrefix,
-      });
-      totalMoved += res.movedCount;
+      if (oldPrefix !== newPrefix) {
+        folderTasks.push({ oldPrefix, newPrefix });
+      }
     }
+  }
+
+  let totalMoved = 0;
+
+  // Move all selected files in parallel and batch-delete old keys in one call
+  if (filePairs.length > 0) {
+    const keysToDelete: string[] = [];
+    await runWithConcurrency(filePairs, 16, async ({ oldKey, newKey }) => {
+      const existing = await bucket.head(newKey);
+      if (existing) {
+        throw new Error(`目标位置已存在同名文件: ${newKey}`);
+      }
+      const copied = await streamCopyObject(bucket, oldKey, newKey);
+      if (copied) {
+        keysToDelete.push(oldKey);
+      }
+    });
+    if (keysToDelete.length > 0) {
+      await deleteKeysInBatches(bucket, keysToDelete);
+      totalMoved += keysToDelete.length;
+    }
+  }
+
+  // Move selected folders (each folder's contents are already copied with 16x concurrency)
+  for (const { oldPrefix, newPrefix } of folderTasks) {
+    const res = await renameEntry(bucket, env, {
+      type: 'folder',
+      oldPath: oldPrefix,
+      newPath: newPrefix,
+    });
+    totalMoved += res.movedCount;
   }
 
   return { movedCount: totalMoved };

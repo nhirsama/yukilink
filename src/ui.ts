@@ -631,15 +631,44 @@ export function renderAdminHtml(baseUrl: string): string {
       background: #e3e9f2;
     }
 
-    /* Folder Picker List in Move Dialog */
+    /* Hierarchical Folder Picker in Move Dialog */
+    .move-breadcrumbs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #f3f7fc;
+      border: 1px solid #e1eaf5;
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+    .move-crumb {
+      color: var(--blue);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .move-crumb:hover {
+      background: #e4eefc;
+    }
+    .move-crumb.current {
+      color: var(--text);
+      cursor: default;
+    }
+    .move-crumb.current:hover {
+      background: transparent;
+    }
     .folder-picker-list {
+      min-height: 160px;
       max-height: 240px;
       overflow-y: auto;
       border: 1px solid #dfe7f2;
       border-radius: 12px;
       background: #fafcfe;
       padding: 6px;
-      margin-bottom: 14px;
+      margin-bottom: 6px;
       display: flex;
       flex-direction: column;
       gap: 3px;
@@ -647,8 +676,9 @@ export function renderAdminHtml(baseUrl: string): string {
     .folder-picker-option {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 9px;
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: 8px;
       border: 0;
       background: transparent;
@@ -660,12 +690,22 @@ export function renderAdminHtml(baseUrl: string): string {
     .folder-picker-option:hover {
       background: #eef3fb;
     }
-    .folder-picker-option.active {
-      background: #e4eefc;
-      color: var(--blue);
+    .folder-picker-option-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
     }
     .folder-picker-option svg {
       color: #6d92c7;
+    }
+    .folder-picker-empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 146px;
+      color: var(--muted);
+      font-size: 13px;
     }
 
     /* Empty state */
@@ -924,11 +964,11 @@ export function renderAdminHtml(baseUrl: string): string {
       </svg>
     </button>
     <form id="moveDialogForm">
+      <nav id="moveBreadcrumbs" class="move-breadcrumbs" aria-label="目标目录导航"></nav>
       <div id="folderPickerList" class="folder-picker-list"></div>
-      <input id="moveTargetField" class="field-input" type="text" placeholder="目标文件夹路径（留空为根目录）" />
       <div class="form-actions">
         <button id="moveDialogCancel" class="small-button" type="button">取消</button>
-        <button id="moveDialogSubmit" class="primary-button" type="submit">移动</button>
+        <button id="moveDialogSubmit" class="primary-button" type="submit">移动到此处</button>
       </div>
     </form>
   </div>
@@ -1004,9 +1044,10 @@ export function renderAdminHtml(baseUrl: string): string {
       moveDialogTitle: document.getElementById('moveDialogTitle'),
       moveDialogClose: document.getElementById('moveDialogClose'),
       moveDialogForm: document.getElementById('moveDialogForm'),
+      moveBreadcrumbs: document.getElementById('moveBreadcrumbs'),
       folderPickerList: document.getElementById('folderPickerList'),
-      moveTargetField: document.getElementById('moveTargetField'),
       moveDialogCancel: document.getElementById('moveDialogCancel'),
+      moveDialogSubmit: document.getElementById('moveDialogSubmit'),
       confirmDialog: document.getElementById('confirmDialog'),
       confirmDialogTitle: document.getElementById('confirmDialogTitle'),
       confirmDialogDesc: document.getElementById('confirmDialogDesc'),
@@ -1502,6 +1543,7 @@ export function renderAdminHtml(baseUrl: string): string {
     let activeInputHandler = null;
     let activeConfirmHandler = null;
     let activeMoveItems = [];
+    let moveBrowsePrefix = '';
 
     function closeDialogs() {
       el.dialogOverlay.classList.remove('open');
@@ -1531,42 +1573,84 @@ export function renderAdminHtml(baseUrl: string): string {
       }, 20);
     }
 
+    function renderMoveBreadcrumbs() {
+      el.moveBreadcrumbs.innerHTML = '';
+      const segments = moveBrowsePrefix ? moveBrowsePrefix.replace(/\\/+$/, '').split('/') : [];
+
+      const root = document.createElement('span');
+      root.className = 'move-crumb' + (segments.length === 0 ? ' current' : '');
+      root.textContent = '根目录';
+      root.onclick = () => {
+        if (segments.length > 0) loadMoveFolderLevel('');
+      };
+      el.moveBreadcrumbs.appendChild(root);
+
+      let accum = '';
+      segments.forEach((seg, idx) => {
+        accum += seg + '/';
+        const sep = document.createElement('span');
+        sep.className = 'crumb-sep';
+        sep.textContent = '/';
+        el.moveBreadcrumbs.appendChild(sep);
+
+        const isLast = idx === segments.length - 1;
+        const item = document.createElement('span');
+        item.className = 'move-crumb' + (isLast ? ' current' : '');
+        item.textContent = seg;
+        const target = accum;
+        item.onclick = () => {
+          if (!isLast) loadMoveFolderLevel(target);
+        };
+        el.moveBreadcrumbs.appendChild(item);
+      });
+    }
+
+    async function loadMoveFolderLevel(prefix) {
+      moveBrowsePrefix = prefix;
+      renderMoveBreadcrumbs();
+      el.folderPickerList.innerHTML = '<div class="folder-picker-empty">读取中…</div>';
+
+      try {
+        const res = await fetch('/api/folders?prefix=' + encodeURIComponent(prefix));
+        const data = await res.json();
+        const folders = Array.isArray(data.folders) ? data.folders : [];
+        const movingFolderPrefixes = activeMoveItems.filter(i => i.type === 'folder').map(i => i.path);
+        const visibleFolders = folders.filter(f => !movingFolderPrefixes.some(mp => f.prefix.startsWith(mp)));
+
+        el.folderPickerList.innerHTML = '';
+        if (visibleFolders.length === 0) {
+          el.folderPickerList.innerHTML = '<div class="folder-picker-empty">无子文件夹</div>';
+          return;
+        }
+
+        visibleFolders.forEach(folder => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'folder-picker-option';
+          btn.innerHTML =
+            '<span class="folder-picker-option-left">' + icons.folder + '<span>' + escapeHtmlText(folder.name) + '</span></span>' +
+            '<span style="color:var(--muted);font-size:12px">进入 ›</span>';
+          btn.onclick = () => loadMoveFolderLevel(folder.prefix);
+          el.folderPickerList.appendChild(btn);
+        });
+      } catch {
+        el.folderPickerList.innerHTML = '<div class="folder-picker-empty">读取目录失败</div>';
+      }
+    }
+
+    function escapeHtmlText(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
     async function openMoveDialog(items) {
       closeDialogs();
       activeMoveItems = items;
       el.moveDialogTitle.textContent = items.length === 1
         ? '移动“' + items[0].name + '”'
         : '移动 ' + items.length + ' 个项目';
-      el.moveTargetField.value = state.prefix.replace(/\\/+$/, '');
-      el.folderPickerList.innerHTML = '';
       el.dialogOverlay.classList.add('open');
       el.moveDialog.classList.add('open');
-
-      try {
-        const res = await fetch('/api/folders');
-        const data = await res.json();
-        const folders = Array.isArray(data.folders) ? data.folders : [''];
-        const movingFolderPrefixes = items.filter(i => i.type === 'folder').map(i => i.path);
-
-        folders.forEach(folderPrefix => {
-          // Don't offer moving a folder into itself or its own descendant
-          if (movingFolderPrefixes.some(mp => folderPrefix.startsWith(mp))) return;
-
-          const cleanPath = folderPrefix.replace(/\\/+$/, '');
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'folder-picker-option' + (cleanPath === el.moveTargetField.value ? ' active' : '');
-          btn.innerHTML = icons.folder + '<span>' + (cleanPath ? '/' + cleanPath : '/ (根目录)') + '</span>';
-          btn.onclick = () => {
-            el.moveTargetField.value = cleanPath;
-            el.folderPickerList.querySelectorAll('.folder-picker-option').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-          };
-          el.folderPickerList.appendChild(btn);
-        });
-      } catch {
-        // Fallback if folder list fetch fails
-      }
+      await loadMoveFolderLevel('');
     }
 
     function openConfirmDialog({ title, desc, onConfirm }) {
@@ -1596,7 +1680,9 @@ export function renderAdminHtml(baseUrl: string): string {
     el.moveDialogForm.onsubmit = async (e) => {
       e.preventDefault();
       if (activeMoveItems.length === 0) return;
-      const targetFolder = el.moveTargetField.value.trim().replace(/^\\/+|\\/+$/g, '');
+      const targetFolder = moveBrowsePrefix.replace(/^\\/+|\\/+$/g, '');
+      el.moveDialogSubmit.disabled = true;
+      el.moveDialogSubmit.textContent = '正在移动…';
       try {
         const res = await fetch('/api/move', {
           method: 'POST',
@@ -1613,6 +1699,9 @@ export function renderAdminHtml(baseUrl: string): string {
         showNotice('已移动', 'success');
       } catch (err) {
         showNotice(err.message, 'error');
+      } finally {
+        el.moveDialogSubmit.disabled = false;
+        el.moveDialogSubmit.textContent = '移动到此处';
       }
     };
 
