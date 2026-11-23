@@ -1,0 +1,4 @@
+node_modules/
+.wrangler/
+.local-r2/
+.dev.vars
