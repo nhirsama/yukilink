@@ -2,6 +2,8 @@
 
 基于 **Cloudflare Worker + R2 存储桶** 的轻量相册图床与文件管理服务。
 
+该项目已合并至 [YukiDeck](https://github.com/nhirsama/yukideck).
+
 ## 特性
 
 - **R2 存储桶作为唯一数据源**：无需额外数据库（D1 / KV），所有目录结构与文件直接读写自 R2。
